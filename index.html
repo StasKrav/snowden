@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Snowden · Детерминированный генератор паролей</title>
+    <meta name="description" content="Детерминированный генератор паролей. Один мастер-пароль — уникальные пароли для всех сайтов. Ничего не хранится.">
+    <meta property="og:title" content="Snowden — генератор паролей">
+    <meta property="og:description" content="Детерминированные пароли без хранения. Открытый исходный код.">
+    <meta property="og:type" content="website">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232dd4bf' d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%230a0a0f'/%3E%3C/svg%3E">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #111118;
+            --surface-elevated: #18181f;
+            --border: rgba(255,255,255,0.06);
+            --border-active: rgba(255,255,255,0.12);
+            --text-primary: #f4f4f9;
+            --text-secondary: #8888a0;
+            --text-tertiary: #5c5c72;
+            --accent: #2dd4bf;
+            --accent-soft: rgba(45,212,191,0.08);
+            --accent-glow: rgba(45,212,191,0.15);
+            --warning: #fbbf24;
+            --radius-sm: 10px;
+            --radius: 16px;
+            --radius-lg: 20px;
+            --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --font-mono: 'Courier New', 'Consolas', 'Monaco', monospace;
+            --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: var(--font-sans);
+            background: var(--bg);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            color: var(--text-primary);
+            line-height: 1.5;
+        }
+
+        .container {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 40px 36px;
+            max-width: 520px;
+            width: 100%;
+            box-shadow: 0 0 0 1px rgba(255,255,255,0.02), 0 25px 60px -15px rgba(0,0,0,0.5);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .container::before {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: radial-gradient(circle at 30% 20%, rgba(45,212,191,0.03) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in { animation: fadeIn 0.5s var(--transition) forwards; }
+
+        .header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            position: relative;
+            z-index: 1;
+        }
+
+        h1 {
+            display: flex; align-items: center; gap: 12px;
+            font-size: 1.8rem; font-weight: 600;
+        }
+        .logo-icon {
+            background: var(--accent-soft); width: 42px; height: 42px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 12px; border: 1px solid rgba(45,212,191,0.15);
+            color: var(--accent);
+        }
+        .logo-icon svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+        .help-link {
+            color: var(--text-tertiary);
+            font-size: 0.8rem;
+            cursor: pointer;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            transition: color var(--transition);
+            background: none;
+            border: none;
+            font-family: var(--font-sans);
+        }
+        .help-link:hover { color: var(--text-primary); }
+
+        .subtitle { color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 32px; font-weight: 400; position: relative; z-index: 1; }
+
+        .input-group { margin-bottom: 22px; position: relative; z-index: 1; }
+
+        label {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 8px; color: var(--text-secondary); font-size: 0.85rem;
+            font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em;
+        }
+
+        input, select {
+            width: 100%; padding: 14px 16px;
+            background: var(--surface-elevated); border: 1px solid var(--border);
+            border-radius: var(--radius-sm); color: var(--text-primary);
+            font-size: 0.95rem; transition: all var(--transition);
+            font-family: var(--font-sans);
+            outline: none; box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+        input:focus, select:focus {
+            border-color: var(--border-active);
+            box-shadow: 0 0 0 3px var(--accent-glow), 0 1px 2px rgba(0,0,0,0.2);
+            background: #1c1c25;
+        }
+
+        select {
+            appearance: none; -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%238888a0' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 16px center;
+            background-size: 14px; padding-right: 44px; cursor: pointer;
+        }
+        select option { background: var(--surface-elevated); color: var(--text-primary); }
+
+        .memorable-options {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+            margin-top: 8px; opacity: 0; max-height: 0; overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        .memorable-options.visible { opacity: 1; max-height: 200px; margin-bottom: 22px; }
+
+        .word-count-selector { display: flex; gap: 8px; align-items: center; }
+        .word-count-selector input[type="range"] { flex: 1; padding: 0; background: transparent; border: none; box-shadow: none; }
+        .word-count-badge { background: var(--accent-soft); padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; color: var(--accent); font-weight: 600; min-width: 40px; text-align: center; }
+
+        .separator-choice { display: flex; gap: 8px; }
+        .sep-btn {
+            flex: 1; padding: 8px;
+            background: var(--surface-elevated); border: 1px solid var(--border);
+            border-radius: var(--radius-sm); color: var(--text-secondary);
+            cursor: pointer; font-size: 1.1rem; transition: all var(--transition);
+            font-family: var(--font-mono);
+        }
+        .sep-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+        .sep-btn:hover { border-color: var(--border-active); }
+
+        .password-input-container { position: relative; }
+        .toggle-password {
+            position: absolute; right: 12px; top: 50%;
+            transform: translateY(-50%); background: none; border: none;
+            color: var(--text-tertiary); cursor: pointer; padding: 8px;
+            transition: color var(--transition);
+        }
+        .toggle-password:hover { color: var(--text-primary); }
+        .toggle-password svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+        .strength-indicator { height: 3px; background: rgba(255,255,255,0.05); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+        .strength-fill { height: 100%; width: 0%; transition: width 0.4s ease, background 0.3s ease; border-radius: 3px; }
+        .strength-fill.weak { background: #f87171; width: 25%; }
+        .strength-fill.medium { background: #fbbf24; width: 50%; }
+        .strength-fill.strong { background: #34d399; width: 75%; }
+        .strength-fill.very-strong { background: #2dd4bf; width: 100%; }
+
+        .password-strength-badge { font-size: 0.7rem; padding: 3px 10px; border-radius: 20px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
+        .badge-weak { background: rgba(248,113,113,0.1); color: #f87171; }
+        .badge-medium { background: rgba(251,191,36,0.1); color: #fbbf24; }
+        .badge-strong { background: rgba(52,211,153,0.1); color: #34d399; }
+        .badge-very-strong { background: rgba(45,212,191,0.15); color: #2dd4bf; }
+
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; position: relative; z-index: 1; }
+
+        .password-output {
+            background: var(--surface-elevated); border: 1px solid var(--border);
+            border-radius: var(--radius-sm); padding: 20px; text-align: center;
+            font-family: var(--font-mono); font-size: 1.2rem; word-break: break-all;
+            min-height: 75px; display: flex; align-items: center; justify-content: center;
+            transition: all var(--transition); color: var(--text-secondary);
+            position: relative; z-index: 1;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .password-output.has-password {
+            border-color: rgba(45,212,191,0.25); color: #2dd4bf;
+            background: rgba(45,212,191,0.03); box-shadow: 0 0 20px rgba(45,212,191,0.05);
+        }
+
+        .password-info { font-size: 0.8rem; color: var(--text-tertiary); text-align: center; margin: 12px 0 10px; position: relative; z-index: 1; }
+
+        .password-actions { display: flex; gap: 12px; margin-top: 20px; position: relative; z-index: 1; }
+
+        .btn-action {
+            flex: 1; padding: 14px; border: 1px solid var(--border);
+            border-radius: var(--radius-sm); background: var(--surface-elevated);
+            color: var(--text-primary); cursor: pointer; transition: all var(--transition);
+            font-weight: 500; font-size: 0.9rem; display: flex; align-items: center;
+            justify-content: center; gap: 8px; font-family: var(--font-sans);
+        }
+        .btn-action:hover { border-color: var(--border-active); background: #1e1e28; transform: translateY(-1px); }
+        .btn-action svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+        .btn-copy { background: rgba(45,212,191,0.1); border-color: rgba(45,212,191,0.2); color: #2dd4bf; }
+        .btn-copy:hover { background: rgba(45,212,191,0.18); border-color: rgba(45,212,191,0.4); box-shadow: 0 4px 15px rgba(45,212,191,0.1); }
+
+        .toast {
+            position: fixed; top: 24px; right: 24px; padding: 14px 22px;
+            background: var(--surface-elevated); border: 1px solid var(--border);
+            color: var(--text-primary); border-radius: var(--radius-sm);
+            transform: translateX(120%); transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 1000; box-shadow: 0 15px 30px rgba(0,0,0,0.4);
+            font-weight: 500; font-size: 0.9rem;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .toast.show { transform: translateX(0); }
+        .toast svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+        .master-password-tips { font-size: 0.75rem; color: var(--text-tertiary); margin-top: 8px; }
+
+        /* Модальное окно */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.75);
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            backdrop-filter: blur(4px);
+        }
+        .modal-overlay.hidden { display: none; }
+
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 36px 32px;
+            max-width: 560px;
+            width: 100%;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.6);
+        }
+        .modal h2 {
+            font-size: 1.4rem;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .modal h3 {
+            font-size: 1rem;
+            color: var(--accent);
+            margin: 20px 0 8px;
+        }
+        .modal p, .modal li {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+            margin-bottom: 8px;
+        }
+        .modal ul {
+            padding-left: 20px;
+            margin-bottom: 12px;
+        }
+        .modal .tip-box {
+            background: rgba(251,191,36,0.08);
+            border: 1px solid rgba(251,191,36,0.2);
+            border-radius: var(--radius-sm);
+            padding: 14px 16px;
+            margin: 16px 0;
+            font-size: 0.85rem;
+            color: var(--warning);
+        }
+        .modal .btn-close {
+            width: 100%;
+            padding: 14px;
+            margin-top: 20px;
+            background: var(--accent-soft);
+            border: 1px solid rgba(45,212,191,0.2);
+            border-radius: var(--radius-sm);
+            color: var(--accent);
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            font-family: var(--font-sans);
+            transition: all var(--transition);
+        }
+        .modal .btn-close:hover {
+            background: rgba(45,212,191,0.18);
+            border-color: rgba(45,212,191,0.4);
+        }
+        .modal .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 16px 0 0;
+            font-size: 0.8rem;
+            color: var(--text-tertiary);
+            cursor: pointer;
+        }
+        .modal .checkbox-row input { width: auto; cursor: pointer; }
+
+        @media (max-width: 600px) {
+            .container { padding: 28px 22px; }
+            h1 { font-size: 1.6rem; }
+            .options-grid { grid-template-columns: 1fr; }
+            .password-actions { flex-direction: column; }
+            .memorable-options { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Модальное окно с инструкцией -->
+<div class="modal-overlay" id="helpModal">
+    <div class="modal">
+        <h2>🔐 Как пользоваться Snowden</h2>
+
+        <h3>Базовое использование</h3>
+        <ol>
+            <li>Придумайте <strong>один надёжный мастер-пароль</strong> и запомните его.</li>
+            <li>Введите название сайта (например, <code>github.com</code>).</li>
+            <li>Введите мастер-пароль.</li>
+            <li>Скопируйте сгенерированный пароль и используйте его для входа на сайт.</li>
+        </ol>
+
+        <h3>Продвинутый метод (двухпроходный)</h3>
+        <ol>
+            <li>Введите короткий мастер-пароль и сайт → получите промежуточный пароль (например, 17 символов).</li>
+            <li>Скопируйте его и <strong>вставьте как мастер-пароль</strong>.</li>
+            <li>Полученный результат используйте как финальный пароль для сайта.</li>
+            <li>Название сайта можно писать по-своему: <code>google</code>, <code>гугл</code>, <code>пщщпдуюсщь</code> — это дополнительная защита.</li>
+        </ol>
+
+        <div class="tip-box">
+            ⚠️ <strong>Важно:</strong> пароли генерируются детерминированно — одинаковые входные данные всегда дают одинаковый результат. Если вы измените мастер-пароль, название сайта или параметры алфавита — пароль станет другим, и вы потеряете доступ к сайту.
+        </div>
+
+        <h3>Режимы алфавита</h3>
+        <ul>
+            <li><strong>Все символы</strong> — буквы, цифры, спецсимволы (94 символа)</li>
+            <li><strong>Буквы + цифры</strong> — без спецсимволов (62 символа)</li>
+            <li><strong>HEX</strong> — только 0-9, A-F (16 символов)</li>
+            <li><strong>Без похожих</strong> — исключены O/0, I/l/1, B/8, S/5 и т.д.</li>
+            <li><strong>Запоминающийся</strong> — русские слова через разделитель</li>
+        </ul>
+
+        <p style="margin-top: 16px;">
+            Snowden работает полностью локально в браузере. Ни мастер-пароль, ни сгенерированные пароли не отправляются в сеть и нигде не хранятся.
+        </p>
+        <h3>
+            Название проекта — дань уважения Эдварду Сноудену, не аффилировано с ним.        
+        </h3>
+
+        <label class="checkbox-row">
+            <input type="checkbox" id="dontShowAgain">
+            Больше не показывать
+        </label>
+
+        <button class="btn-close" id="closeHelp">Понятно, начать</button>
+    </div>
+</div>
+
+<div class="container fade-in">
+    <div class="header-row">
+        <h1>
+            <div class="logo-icon">
+                <svg viewBox="0 0 24 24">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M12 9v6M9 12h6"/>
+                </svg>
+            </div>
+            Snowden
+        </h1>
+        <button class="help-link" id="showHelp">Как пользоваться</button>
+    </div>
+    <p class="subtitle">Детерминированный генератор паролей</p>
+
+    <div class="options-grid">
+        <div class="input-group">
+            <label id="lengthLabel">Длина</label>
+            <input type="number" id="length" value="16" min="8" max="64" step="1">
+        </div>
+        <div class="input-group">
+            <label>Алфавит</label>
+            <select id="charset">
+                <option value="full" selected>Все символы</option>
+                <option value="alphanum">Буквы + цифры</option>
+                <option value="hex">HEX (0-9, A-F)</option>
+                <option value="noconfuse">Без похожих</option>
+                <option value="memorable">Запоминающийся</option>
+            </select>
+        </div>
+    </div>
+
+    <div id="memorableOptions" class="memorable-options">
+        <div class="input-group">
+            <label>Количество слов</label>
+            <div class="word-count-selector">
+                <input type="range" id="wordCount" min="4" max="10" value="6" step="1">
+                <span class="word-count-badge" id="wordCountBadge">6</span>
+            </div>
+        </div>
+        <div class="input-group">
+            <label>Разделитель</label>
+            <div class="separator-choice">
+                <button class="sep-btn active" data-sep="-">-</button>
+                <button class="sep-btn" data-sep=".">.</button>
+                <button class="sep-btn" data-sep="_">_</button>
+                <button class="sep-btn" data-sep=" ">␣</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="input-group">
+        <label>Сайт / Аккаунт</label>
+        <input type="text" id="siteAccount" placeholder="github.com/johndoe" autocomplete="off">
+    </div>
+
+    <div class="input-group">
+        <label>
+            Мастер-пароль
+            <span id="strengthText" class="password-strength-badge badge-weak">Слабый</span>
+        </label>
+        <div class="password-input-container">
+            <input type="password" id="masterPassword" placeholder="····················" autocomplete="off">
+            <button type="button" class="toggle-password" id="toggleMasterPassword" aria-label="Показать пароль">
+                <svg viewBox="0 0 24 24" id="eyeIcon">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                </svg>
+            </button>
+        </div>
+        <div class="strength-indicator">
+            <div id="strengthBar" class="strength-fill weak"></div>
+        </div>
+        <div class="master-password-tips" id="masterPasswordTips">Введите надёжный мастер-пароль</div>
+    </div>
+
+    <div class="password-output empty" id="passwordOutput">Сгенерированный пароль</div>
+    <p class="password-info" id="passwordInfo">Заполните все поля для генерации</p>
+
+    <div class="password-actions" id="actions" style="display: none;">
+        <button class="btn-action btn-copy" id="copyBtn">
+            <svg viewBox="0 0 24 24">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            Копировать
+        </button>
+        <button class="btn-action" id="clearBtn">
+            <svg viewBox="0 0 24 24">
+                <polyline points="3 6 5 6 21 6"/>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+            </svg>
+            Очистить
+        </button>
+    </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function() {
+    var WORDLIST = [
+        'абрикос','авиатор','автобус','агент','адвокат','актёр','алмаз','алфавит','анализ','ангел',
+        'апельсин','аппарат','арбуз','артист','атом','багаж','базар','балкон','банка','барабан',
+        'бархат','башня','белка','берег','беседа','библия','бизон','билет','бинокль','бланк',
+        'блокнот','блюдо','бокал','болото','борода','ботинок','бочка','браслет','бревно','бригада',
+        'брусок','буква','букет','бумага','бусинка','буфет','вагон','ваза','вальс','ванна',
+        'вата','вдова','ведро','вектор','веник','верба','веревка','вершина','весло','ветер',
+        'ветка','вечер','взгляд','вилка','виноград','витрина','вихрь','вода','воздух','волна',
+        'волос','вопрос','воробей','ворота','восторг','врач','вулкан','выдра','вымпел','выход',
+        'гавань','газета','гайка','галерея','галоп','гараж','гвоздь','гений','герой','гитара',
+        'глаз','глина','глобус','глубина','гнездо','говор','голова','голос','гонка','гора',
+        'город','гость','градус','грамм','гранит','графин','гребешок','гриб','гроза','груда',
+        'груша','губа','гудок','гусь','дама','дата','дверь','двигатель','дворец','девушка',
+        'дельфин','дерево','деталь','джаз','джунгли','диван','диета','дизайн','диктор','диплом',
+        'диск','длина','дождь','доклад','документ','долина','дом','дорога','доска','дракон',
+        'дробь','дружба','дуб','дудка','дупло','дым','дыня','дюна','единица','енот',
+        'жаба','жажда','жакет','жара','железо','жемчуг','жених','жеребец','живопись','жираф',
+        'журнал','забор','завод','загадка','закат','заколка','закон','зал','замок','занавес',
+        'запад','запись','зарплата','заяц','звезда','зверь','звонок','здание','зебра','земля',
+        'зеркало','зима','змея','знак','золото','зонт','зоопарк','зуб','игла','игра',
+        'идея','изба','изумруд','икона','империя','индекс','инженер','иней','ирис','искра',
+        'история','итог','йогурт','кабан','кабина','кадр','калач','календарь','калина','камень',
+        'канал','канат','капля','капуста','караван','карандаш','карман','карта','каскад','касса',
+        'каталог','катер','кафе','каюта','квартал','квиток','кедр','кекс','кепка','кефир',
+        'километр','кипарис','кирпич','кисель','клапан','класс','клён','клетка','климат','клин',
+        'клоун','клуб','ключ','книга','кнопка','ковёр','коготь','кодекс','кожа','коза',
+        'койка','кокос','колбаса','колесо','колодец','колонна','кольцо','команда','комар','комод',
+        'конверт','конкурс','контакт','конфета','концерт','конь','копейка','копыто','корабль','корень',
+        'корзина','коридор','коробка','корова','король','коса','космос','костюм','кот','кофе',
+        'кочка','краб','кран','краска','кредит','крем','крепость','кресло','кризис','кристалл',
+        'кровать','крокодил','кролик','крот','круг','кружка','крыло','крыша','куб','кувшин',
+        'кузнец','кукла','кукуруза','кулак','культура','купе','купол','курган','курица','курорт',
+        'курс','куст','кухня','лавка','лагуна','ладонь','лампа','ландшафт','лань','лапа',
+        'ластик','лебедь','лев','легенда','лейка','лента','леопард','лепесток','лес','лестница',
+        'лето','лидер','лимон','линейка','линия','липа','лиса','лист','литр','лифт',
+        'лоб','ловушка','лодка','ложка','локоть','лопата','лошадь','луг','лужа','лук',
+        'луна','лыжи','льдина','любовь','люстра','магазин','магнит','майонез','макет','малина',
+        'маляр','манго','марка','мармелад','март','марш','масло','мастер','матрас','машина',
+        'маяк','мебель','мёд','медаль','медведь','мелодия','мельница','меню','металл','метеор',
+        'метр','механизм','меч','мечта','мидия','мизинец','микрофон','мина','минута','мир',
+        'миска','мнение','мода','мозг','молния','молоко','монета','монитор','море','морковь',
+        'мороз','моряк','мост','мотор','мох','мудрость','мужчина','музей','музыка','мука',
+        'муравей','мусор','мыло','мысль','мышка','мясо','мяч','набор','навес','награда',
+        'надежда','наездник','название','налог','народ','наряд','наседка','наука','нация','начало',
+        'небо','неделя','недра','нежность','нейлон','нерпа','нефть','нитка','новичок','новость',
+        'нога','ноготь','нож','ножницы','ноздря','номер','нора','норма','нос','носок',
+        'нота','ночь','ноябрь','нюанс','обед','облако','обман','обои','обруч','обувь',
+        'объём','овёс','овощ','овраг','овца','огонь','огурец','одежда','одеяло','одиночка',
+        'озеро','окно','октябрь','олень','омар','опера','оптика','опыт','орган','орден',
+        'орел','орех','оркестр','оса','осень','осина','осколок','осмотр','особняк','остров',
+        'ось','отвёртка','отдел','отец','отзыв','открытка','отряд','офис','охота','охотник',
+        'оценка','очаг','очередь','очки','павлин','падеж','пакет','палатка','палец','палуба',
+        'пальма','память','панель','папа','папка','парад','парень','парк','паровоз','пароль',
+        'пароход','парус','пасека','паста','пастух','патрон','паук','пациент','певец','педагог',
+        'пейзаж','пенал','пение','пепел','перец','перо','персона','перчатка','песня','песок',
+        'петля','петух','печать','печка','пиджак','пилот','пингвин','пионер','пирамида','пирог',
+        'писатель','письмо','питон','плакат','план','планета','пластина','платок','платье','плеер',
+        'племя','пленка','плита','плод','площадь','пляж','победа','повод','погода','подарок',
+        'подвал','подкова','подпись','подушка','поезд','позиция','покрывало','полёт','полиция','полка',
+        'полоса','полюс','поляна','помощь','понедельник','попутчик','порог','порох','портрет','порция',
+        'посёлок','посуда','поток','потолок','поход','почва','почта','поэт','пояс','правда',
+        'праздник','прачка','предмет','премия','прибор','приз','приказ','пример','природа','причал',
+        'пробка','провод','продукт','проект','проза','прокурор','проспект','профессор','пруд','прыжок',
+        'пряжка','пряник','психика','птица','публика','пуговица','пудра','пузырёк','пуля','пункт',
+        'пустота','путь','пчела','пшеница','пыль','пьеса','пятка','работа','радио','радость',
+        'радуга','разговор','размер','разум','район','ракета','раковина','рамка','ранец','рапорт',
+        'раскраска','расписка','рассвет','рассказ','растение','расход','раунд','реакция','ребёнок','ребро',
+        'ревень','регата','редактор','редис','режим','резак','резинка','река','реклама','рекорд',
+        'рельс','ремень','ремесло','ремонт','ресница','ресторан','ресурс','реформа','рецепт','речь',
+        'решение','ржавчина','рисунок','ритм','риф','робот','рог','родина','родник','роза',
+        'розетка','роль','роман','ромашка','ромб','роса','роскошь','рост','роща','рояль',
+        'ртуть','рубашка','рубин','ружьё','рука','рукав','рулет','руль','ручка','рыба',
+        'рынок','рысь','рычаг','рюкзак','рябина','сабля','сад','садовник','салат','салфетка',
+        'салют','самолёт','сани','сапог','сарай','сауна','сахар','свет','свеча','свидание',
+        'свисток','свобода','связь','сегмент','седло','сезон','секрет','сектор','секунда','село',
+        'семафор','семья','сено','сентябрь','сердце','серп','сеть','сигнал','сила','силуэт',
+        'символ','симптом','синица','сирена','сирень','система','сияние','сказка','скала','скамья',
+        'скандал','скатерть','скважина','скелет','скидка','склад','скобка','сковорода','скрипка','скула',
+        'слава','след','слеза','слива','слиток','словарь','слог','слон','служба','случай',
+        'смелость','смерть','сметана','смех','смола','смысл','снег','снимок','собака','собор',
+        'событие','сова','совет','согласие','сода','солдат','солнце','соловей','соль','сон',
+        'сопка','сорока','сосна','состав','сосуд','сотня','союз','спальня','спектр','спина',
+        'спирт','спичка','спорт','способ','справка','спутник','среда','стадион','стакан','сталь',
+        'станок','станция','старик','статуя','статья','стекло','стена','степь','стиль','стих',
+        'стоимость','стол','столб','столица','стопка','сторож','сторона','стоянка','страна','страх',
+        'стрела','стриж','строка','струна','струя','стул','ступень','стыд','стяг','суббота',
+        'суд','судьба','сумерки','сумка','суп','сургуч','сустав','сутки','суть','суша',
+        'сфера','схема','сцена','счастье','счёт','сыр','сюрприз','табак','табель','таблетка',
+        'таз','тайга','тайна','такси','талант','талон','танец','танк','тапка','тарелка',
+        'творог','театр','текила','телега','телескоп','телефон','тело','тема','темнота','темп',
+        'тень','теория','тепло','термин','термос','тест','тетрадь','тетя','техника','тигр',
+        'тип','тираж','титул','тишина','ткань','товар','толпа','томат','тон','тонна',
+        'топливо','тополь','топор','торт','точка','трава','трамвай','тревога','тренер','треугольник',
+        'трибуна','тройка','тропа','трос','тростник','труба','труд','трюк','тряпка','туалет',
+        'туман','тумба','тундра','тупик','турнир','туфля','туча','тыква','тысяча','тюлень',
+        'тюльпан','тяга','уборка','уважение','уговор','угол','уголь','удар','удача','удочка',
+        'ужас','узел','узник','узор','указ','укол','укроп','улей','улица','улыбка',
+        'ум','униформа','управление','ураган','уровень','урок','усадьба','усердие','усилие','ускорение',
+        'условие','услуга','успех','устав','утёс','утка','утро','утюг','уход','участок',
+        'ученик','учёный','ушанка','ущелье','фабрика','факел','факт','фамилия','фанера','фартук',
+        'фарфор','февраль','фейерверк','ферма','фигура','физика','филиал','философ','фильм','финал',
+        'финик','фирма','флаг','флакон','флейта','флот','фокус','фольга','фонарь','фонтан',
+        'форма','формула','форт','фото','фрагмент','фраза','фрукт','фуражка','футбол','халат',
+        'характер','хвост','хижина','химия','хирург','хлеб','хлопок','хозяин','хоккей','холм',
+        'холод','хор','хорёк','храм','хребет','хром','хрусталь','художник','цапля','цвет',
+        'цель','цемент','цена','центр','цепь','церковь','цикл','цилиндр','цирк','цитата',
+        'цифра','чайка','чайник','час','чаша','человек','челюсть','чемодан','череп','чернила',
+        'черта','честь','четверг','чехол','член','чтение','чудо','шаг','шайба','шалаш',
+        'шанс','шапка','шар','шахта','швейцар','шелест','шёлк','шепот','шерсть','шест',
+        'шило','шина','шиповник','широта','шкала','шкаф','школа','шланг','шлем','шлюз',
+        'шляпа','шнур','шоколад','шоссе','шофёр','шпага','шпиль','шприц','штаб','штора',
+        'штраф','штука','шуба','шум','шуруп','шутка','щавель','щека','щенок','щётка',
+        'щука','экипаж','эклер','экран','элита','эмблема','эмоция','энергия','эпизод','эпоха',
+        'эскимо','эскиз','эстрада','этаж','этикет','эфир','юбилей','юбка','ювелир','юг',
+        'юмор','юность','юрист','яблоко','явление','ягода','яд','язык','яйцо','якорь',
+        'январь','ярд','ярлык','ярмарка','ярость','ясень','ястреб','яхта','ячейка','ящик'
+    ];
+
+    var masterPassword = document.getElementById('masterPassword');
+    var siteAccount = document.getElementById('siteAccount');
+    var lengthInput = document.getElementById('length');
+    var lengthLabel = document.getElementById('lengthLabel');
+    var charset = document.getElementById('charset');
+    var passwordOutput = document.getElementById('passwordOutput');
+    var passwordInfo = document.getElementById('passwordInfo');
+    var actions = document.getElementById('actions');
+    var toast = document.getElementById('toast');
+    var toggleMasterPassword = document.getElementById('toggleMasterPassword');
+    var eyeIcon = document.getElementById('eyeIcon');
+    var strengthText = document.getElementById('strengthText');
+    var strengthBar = document.getElementById('strengthBar');
+    var masterPasswordTips = document.getElementById('masterPasswordTips');
+    var memorableOptions = document.getElementById('memorableOptions');
+    var wordCount = document.getElementById('wordCount');
+    var wordCountBadge = document.getElementById('wordCountBadge');
+    var separatorButtons = document.querySelectorAll('.sep-btn');
+    var copyBtn = document.getElementById('copyBtn');
+    var clearBtn = document.getElementById('clearBtn');
+    var helpModal = document.getElementById('helpModal');
+    var showHelpBtn = document.getElementById('showHelp');
+    var closeHelpBtn = document.getElementById('closeHelp');
+    var dontShowAgain = document.getElementById('dontShowAgain');
+
+    var currentSeparator = '-';
+    var currentPassword = '';
+
+    // --- Модальное окно ---
+    function openHelp() {
+        helpModal.classList.remove('hidden');
+    }
+    function closeHelp() {
+        helpModal.classList.add('hidden');
+        if (dontShowAgain.checked) {
+            try { localStorage.setItem('snowden_help_dismissed', '1'); } catch(e) {}
+        }
+    }
+
+    // Первый запуск
+    try {
+        if (!localStorage.getItem('snowden_help_dismissed')) {
+            openHelp();
+        }
+    } catch(e) {
+        openHelp();
+    }
+
+    showHelpBtn.addEventListener('click', openHelp);
+    closeHelpBtn.addEventListener('click', closeHelp);
+    helpModal.addEventListener('click', function(e) {
+        if (e.target === helpModal) closeHelp();
+    });
+
+    // --- Показать/скрыть мастер-пароль ---
+    toggleMasterPassword.addEventListener('click', function() {
+        if (masterPassword.type === 'password') {
+            masterPassword.type = 'text';
+            eyeIcon.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
+        } else {
+            masterPassword.type = 'password';
+            eyeIcon.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+        }
+    });
+
+    // --- Оценка силы ---
+    masterPassword.addEventListener('input', function() {
+        var pw = masterPassword.value;
+        var score = 0;
+        if (pw.length >= 8) score++;
+        if (pw.length >= 12) score++;
+        if (pw.length >= 16) score++;
+        if (/[a-z]/.test(pw)) score++;
+        if (/[A-Z]/.test(pw)) score++;
+        if (/[0-9]/.test(pw)) score++;
+        if (/[^A-Za-z0-9]/.test(pw)) score++;
+        if (pw.length > 20) score++;
+
+        var strength, badgeClass, barClass, msg;
+        if (pw.length === 0) {
+            strength = 'Слабый'; badgeClass = 'badge-weak'; barClass = 'weak';
+            msg = 'Введите надёжный мастер-пароль';
+        } else if (score <= 3) {
+            strength = 'Слабый'; badgeClass = 'badge-weak'; barClass = 'weak';
+            msg = 'Добавьте цифры и специальные символы';
+        } else if (score <= 5) {
+            strength = 'Средний'; badgeClass = 'badge-medium'; barClass = 'medium';
+            msg = 'Неплохо, можно улучшить';
+        } else if (score <= 7) {
+            strength = 'Сильный'; badgeClass = 'badge-strong'; barClass = 'strong';
+            msg = 'Хороший пароль';
+        } else {
+            strength = 'Надёжный'; badgeClass = 'badge-very-strong'; barClass = 'very-strong';
+            msg = 'Отличный мастер-пароль';
+        }
+
+        strengthText.textContent = strength;
+        strengthText.className = 'password-strength-badge ' + badgeClass;
+        strengthBar.className = 'strength-fill ' + barClass;
+        masterPasswordTips.textContent = msg;
+    });
+
+    // --- Алфавит ---
+    charset.addEventListener('change', function() {
+        var isMemorable = charset.value === 'memorable';
+        memorableOptions.classList.toggle('visible', isMemorable);
+        if (isMemorable) {
+            lengthLabel.textContent = 'Количество слов';
+            lengthInput.style.display = 'none';
+            lengthInput.value = wordCount.value;
+        } else {
+            lengthLabel.textContent = 'Длина';
+            lengthInput.style.display = '';
+        }
+        generatePassword();
+    });
+
+    // --- Слова ---
+    wordCount.addEventListener('input', function() {
+        wordCountBadge.textContent = wordCount.value;
+        lengthInput.value = wordCount.value;
+        generatePassword();
+    });
+
+    // --- Разделители ---
+    separatorButtons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            separatorButtons.forEach(function(b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            currentSeparator = btn.getAttribute('data-sep');
+            generatePassword();
+        });
+    });
+
+    // --- Debounce ---
+    var debounceTimer;
+    masterPassword.addEventListener('input', function() { clearTimeout(debounceTimer); debounceTimer = setTimeout(generatePassword, 250); });
+    siteAccount.addEventListener('input', function() { clearTimeout(debounceTimer); debounceTimer = setTimeout(generatePassword, 250); });
+    lengthInput.addEventListener('input', function() { clearTimeout(debounceTimer); debounceTimer = setTimeout(generatePassword, 250); });
+
+    // --- Копирование ---
+    copyBtn.addEventListener('click', function() {
+        if (!currentPassword) { showToast('Нет пароля для копирования', 'error'); return; }
+        navigator.clipboard.writeText(currentPassword).then(function() {
+            showToast('Пароль скопирован в буфер обмена', 'success');
+        }).catch(function() {
+            var ta = document.createElement('textarea');
+            ta.value = currentPassword;
+            ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); showToast('Пароль скопирован', 'success'); }
+            catch(e) { showToast('Не удалось скопировать', 'error'); }
+            document.body.removeChild(ta);
+        });
+    });
+
+    // --- Очистка ---
+    clearBtn.addEventListener('click', function() {
+        masterPassword.value = '';
+        siteAccount.value = '';
+        lengthInput.value = '16';
+        charset.value = 'full';
+        memorableOptions.classList.remove('visible');
+        lengthLabel.textContent = 'Длина';
+        lengthInput.style.display = '';
+        wordCount.value = '6';
+        wordCountBadge.textContent = '6';
+        currentSeparator = '-';
+        separatorButtons.forEach(function(b) { b.classList.remove('active'); });
+        document.querySelector('.sep-btn[data-sep="-"]').classList.add('active');
+        currentPassword = '';
+        passwordOutput.textContent = 'Сгенерированный пароль';
+        passwordOutput.classList.remove('has-password');
+        passwordInfo.textContent = 'Заполните все поля для генерации';
+        actions.style.display = 'none';
+        strengthText.textContent = 'Слабый';
+        strengthText.className = 'password-strength-badge badge-weak';
+        strengthBar.className = 'strength-fill weak';
+        masterPasswordTips.textContent = 'Введите надёжный мастер-пароль';
+        showToast('Форма очищена', 'info');
+    });
+
+    // --- Загрузка site из URL ---
+    (function() {
+        var p = new URLSearchParams(window.location.search);
+        if (p.has('site')) siteAccount.value = p.get('site');
+    })();
+
+    // --- PBKDF2 helper (HMAC-SHA256) ---
+    function hmac256(keyBytes, data) {
+        return crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+            .then(function(k) { return crypto.subtle.sign('HMAC', k, new TextEncoder().encode(data)); });
+    }
+
+    // --- Генерация ---
+    async function generatePassword() {
+        var mpw = masterPassword.value;
+        var site = siteAccount.value.trim();
+        var charsetType = charset.value;
+
+        if (!mpw || !site) {
+            passwordInfo.textContent = !mpw && !site ? 'Введите сайт и мастер-пароль' : (!mpw ? 'Введите мастер-пароль' : 'Введите сайт/аккаунт');
+            passwordOutput.textContent = 'Сгенерированный пароль';
+            passwordOutput.classList.remove('has-password');
+            actions.style.display = 'none';
+            currentPassword = '';
+            return;
+        }
+
+        try {
+            // PBKDF2: соль привязана к сайту, 100 000 итераций
+            var enc = new TextEncoder();
+            var salt = enc.encode('SnowdenV4:' + site);
+            var baseKey = await crypto.subtle.importKey('raw', enc.encode(mpw), { name: 'PBKDF2' }, false, ['deriveBits']);
+            var derived = await crypto.subtle.deriveBits(
+                { name: 'PBKDF2', salt: salt, iterations: 100000, hash: 'SHA-256' },
+                baseKey, 256
+            );
+            var keyBytes = new Uint8Array(derived);
+
+            var password, entropy;
+
+            if (charsetType === 'memorable') {
+                password = await makeMemorable(keyBytes, site);
+                var wc = parseInt(wordCount.value);
+                entropy = Math.log2(Math.pow(WORDLIST.length, wc));
+                passwordInfo.textContent = 'Энтропия ~' + Math.round(entropy) + ' бит · ' + wc + ' слов';
+            } else {
+                var len = parseInt(lengthInput.value);
+                if (isNaN(len) || len < 8 || len > 64) {
+                    passwordInfo.textContent = 'Длина: от 8 до 64 символов';
+                    return;
+                }
+                password = await makeStandard(keyBytes, site, len, charsetType);
+                var csLen;
+                switch(charsetType) {
+                    case 'hex': csLen = 16; break;
+                    case 'alphanum': csLen = 62; break;
+                    case 'noconfuse': csLen = 68; break;
+                    default: csLen = 94;
+                }
+                entropy = Math.log2(Math.pow(csLen, len));
+                passwordInfo.textContent = 'Энтропия ~' + Math.round(entropy) + ' бит · ' + csLen + ' символов · Длина ' + len;
+            }
+
+            currentPassword = password;
+            passwordOutput.textContent = password;
+            passwordOutput.classList.add('has-password');
+            actions.style.display = 'flex';
+            showToast('Пароль сгенерирован', 'success');
+        } catch(e) {
+            console.error(e);
+            showToast('Ошибка генерации пароля', 'error');
+        }
+    }
+
+    async function makeStandard(keyBytes, site, len, charsetType) {
+        var cs;
+        switch(charsetType) {
+            case 'hex': cs = '0123456789ABCDEF'; break;
+            case 'alphanum': cs = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; break;
+            case 'noconfuse': cs = 'abcdefghkmnpqrtuvwxyzABCDEFGHJKMNPQRTUVWXYZ2346789!@#$%^&*()_+-=[]{};:,.<>?'; break;
+            default: cs = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{}|;:,.<>?';
+        }
+        var pw = '', block = 0;
+        while (pw.length < len) {
+            var sig = await hmac256(keyBytes, site + '|' + len + '|' + charsetType + '|b' + block);
+            var bytes = new Uint8Array(sig);
+            for (var i = 0; i < bytes.length && pw.length < len; i++) {
+                pw += cs[bytes[i] % cs.length];
+            }
+            block++;
+        }
+        return pw;
+    }
+
+    async function makeMemorable(keyBytes, site) {
+        var wc = parseInt(wordCount.value);
+        var sig = await hmac256(keyBytes, site + '|' + wc + '|memorable');
+        var bytes = new Uint8Array(sig);
+        var words = [];
+        for (var i = 0; i < wc; i++) {
+            var idx = ((bytes[(i*2)%bytes.length] << 8) | bytes[(i*2+1)%bytes.length]) % WORDLIST.length;
+            words.push(WORDLIST[idx]);
+        }
+        return words.join(currentSeparator);
+    }
+
+    // --- Toast ---
+    function showToast(msg, type) {
+        type = type || 'info';
+        var icon;
+        if (type === 'success') icon = '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+        else if (type === 'error') icon = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
+        else icon = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+        toast.innerHTML = icon + ' ' + msg;
+        toast.classList.add('show');
+        setTimeout(function() { toast.classList.remove('show'); }, 2000);
+    }
+})();
+</script>
+</body>
+</html>
