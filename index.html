@@ -130,13 +130,98 @@
             background: #1c1c25;
         }
 
+        input[type="range"] {
+            -webkit-appearance: none; appearance: none;
+            height: 6px; 
+            background: var(--surface-elevated);
+            border-radius: 3px; 
+            outline: none; 
+            padding: 0;
+            border: 1px solid var(--border);
+            cursor: pointer;
+        }
+        
+        /* Бегунок для WebKit (Chrome, Safari, Edge) */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; 
+            appearance: none;
+            width: 20px; 
+            height: 20px;
+            background: var(--surface-elevated);
+            border: 2px solid var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--accent-glow);
+            transition: all var(--transition);
+        }
+        
+        input[type="range"]::-webkit-slider-thumb:hover {
+            background: var(--accent);
+            box-shadow: 0 0 20px var(--accent-glow);
+            transform: scale(1.1);
+        }
+        
+        /* Бегунок для Firefox */
+        input[type="range"]::-moz-range-thumb {
+            width: 20px; 
+            height: 20px;
+            background: var(--surface-elevated);
+            border: 2px solid var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--accent-glow);
+            transition: all var(--transition);
+        }
+        
+        input[type="range"]::-moz-range-thumb:hover {
+            background: var(--accent);
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+        
+        /* Трек для Firefox */
+        input[type="range"]::-moz-range-track {
+            height: 6px;
+            background: var(--surface-elevated);
+            border-radius: 3px;
+            border: 1px solid var(--border);
+        }
+        
+        /* Активная часть трека (заполненная) для WebKit */
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            background: var(--surface-elevated);
+            border-radius: 3px;
+            border: 1px solid var(--border);
+        }
+
         select {
             appearance: none; -webkit-appearance: none;
             background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%238888a0' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
             background-repeat: no-repeat; background-position: right 16px center;
             background-size: 14px; padding-right: 44px; cursor: pointer;
         }
-        select option { background: var(--surface-elevated); color: var(--text-primary); }
+        select option { 
+            background: var(--surface-elevated); 
+            color: var(--text-primary); 
+        }
+        
+        /* Стилизация выпадающего списка при открытии */
+        select:focus option:checked,
+        select option:checked {
+            background: var(--accent-soft) !important;
+            color: var(--accent) !important;
+        }
+        
+        /* При наведении на опцию в выпадающем списке */
+        select option:hover {
+            background: rgba(45,212,191,0.1) !important;
+            color: var(--accent) !important;
+        }
+        
+        /* Для Firefox - более тёмный фон выпадающего списка */
+        select {
+            background-color: var(--surface-elevated);
+        }
 
         .memorable-options {
             display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
@@ -248,7 +333,7 @@
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: var(--radius-lg);
-            padding: 36px 32px;
+            padding: 36px 32px 36px 42px;
             max-width: 560px;
             width: 100%;
             max-height: 85vh;
@@ -267,6 +352,11 @@
             color: var(--accent);
             margin: 20px 0 8px;
         }
+        .modal h4 {
+                    font-size: 1.2rem;
+                    color: #fbbf94;
+                    margin: 20px 0 8px;
+                }
         .modal p, .modal li {
             font-size: 0.9rem;
             color: var(--text-secondary);
@@ -322,6 +412,30 @@
             .password-actions { flex-direction: column; }
             .memorable-options { grid-template-columns: 1fr; }
         }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #2a2a35; border-radius: 3px; }
+        
+        /* Скролл внутри модального окна */
+        .modal::-webkit-scrollbar { width: 6px; }
+        .modal::-webkit-scrollbar-track { background: transparent; }
+        .modal::-webkit-scrollbar-thumb { background: #2a2a35; border-radius: 3px; }
+        
+        /* Firefox */
+        .modal {
+            scrollbar-width: thin;
+            scrollbar-color: #2a2a35 transparent;
+        }
+
+        /* Переопределение системных стилей для выпадающего списка */
+        @supports (background: -moz-field) {
+            select option:checked,
+            select option:hover {
+                box-shadow: 0 0 10px rgba(45,212,191,0.2) inset !important;
+                background-color: rgba(45,212,191,0.15) !important;
+                color: var(--accent) !important;
+            }
+        }
     </style>
 </head>
 <body>
@@ -363,9 +477,9 @@
         <p style="margin-top: 16px;">
             Snowden работает полностью локально в браузере. Ни мастер-пароль, ни сгенерированные пароли не отправляются в сеть и нигде не хранятся.
         </p>
-        <h3>
+        <h4>
             Название проекта — дань уважения Эдварду Сноудену, не аффилировано с ним.        
-        </h3>
+        </h4>
 
         <label class="checkbox-row">
             <input type="checkbox" id="dontShowAgain">
@@ -398,7 +512,7 @@
             <input type="number" id="length" value="16" min="8" max="64" step="1">
         </div>
         <div class="input-group">
-            <label>Алфавит</label>
+            <label>Символы</label>
             <select id="charset">
                 <option value="full" selected>Все символы</option>
                 <option value="alphanum">Буквы + цифры</option>
