@@ -97,14 +97,24 @@
             color: var(--text-tertiary);
             font-size: 1.2rem;
             cursor: pointer;
-            <!-- text-decoration: underline; -->
-            <!-- text-underline-offset: 3px; -->
             transition: color var(--transition);
             background: none;
             border: none;
             font-family: var(--font-sans);
         }
         .help-link:hover { color: var(--text-primary); }
+        
+        .version-badge {
+            font-size: 0.65rem;
+            padding: 3px 8px;
+            border-radius: 12px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            cursor: default;
+            font-family: var(--font-mono);
+        }
 
         .subtitle { color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 32px; font-weight: 400; position: relative; z-index: 1; }
 
@@ -444,6 +454,16 @@
 <div class="modal-overlay" id="helpModal">
     <div class="modal">
         <h2>Как пользоваться Snowden</h2>
+        
+        <div style="background:var(--surface-elevated);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:20px;">
+            <label style="margin-bottom:4px;font-size:0.8rem;">Версия алгоритма</label>
+            <select id="helpVersionSelect" style="font-size:0.85rem;">
+                <option value="v1">v1 — текущая версия</option>
+            </select>
+            <p style="font-size:0.7rem;color:var(--warning);margin-top:6px;">
+                ⚠️  Пароли, созданные в v1, НЕ БУДУТ СОВПАДАТЬ с другими версиями! Для восстановления своего пароля выбирайте ту версию, в которой создавали пароль.
+            </p>
+        </div>
 
         <h3>Базовое использование</h3>
         <ol>
@@ -502,9 +522,12 @@
             </div>
             Snowden
         </h1>
-        <button class="help-link" id="showHelp">?</button>
+        <div style="display:flex;align-items:center;gap:10px;">
+            <span class="version-badge" id="versionBadge">v1</span>
+            <button class="help-link" id="showHelp">?</button>
+        </div>
     </div>
-    <p class="subtitle">Детерминированный генератор паролей</p>
+    <p class="subtitle"></p>
 
     <div class="options-grid">
         <div class="input-group">
@@ -734,9 +757,33 @@
     var showHelpBtn = document.getElementById('showHelp');
     var closeHelpBtn = document.getElementById('closeHelp');
     var dontShowAgain = document.getElementById('dontShowAgain');
-
     var currentSeparator = '-';
     var currentPassword = '';
+    var versionBadge = document.getElementById('versionBadge');
+    var helpVersionSelect = document.getElementById('helpVersionSelect');
+    var ALGORITHM_VERSION = 'v1';  // Менять при обновлении алгоритма
+    var AVAILABLE_VERSIONS = ['v1']; // Добавлять новые версии сюда
+    var CURRENT_DEFAULT = 'v1'; 
+
+    // Инициализация селекта версий в модалке
+    (function initVersionSelect() {
+        helpVersionSelect.innerHTML = '';
+        AVAILABLE_VERSIONS.forEach(function(v) {
+            var opt = document.createElement('option');
+            opt.value = v;
+            opt.textContent = v === 'v1' ? 'v1 — текущая версия' : v;
+            if (v === CURRENT_DEFAULT) opt.selected = true;
+            helpVersionSelect.appendChild(opt);
+        });
+        versionBadge.textContent = CURRENT_DEFAULT;
+    })();
+    
+    // Синхронизация выбора версии из модалки с основным интерфейсом
+    helpVersionSelect.addEventListener('change', function() {
+        ALGORITHM_VERSION = helpVersionSelect.value;
+        versionBadge.textContent = ALGORITHM_VERSION;
+        generatePassword();
+    });
 
     // --- Модальное окно ---
     function openHelp() {
@@ -922,7 +969,7 @@
         try {
             // PBKDF2: соль привязана к сайту, 100 000 итераций
             var enc = new TextEncoder();
-            var salt = enc.encode('SnowdenV4:' + site);
+            var salt = enc.encode('Snowden:' + ALGORITHM_VERSION + ':' + site);
             var baseKey = await crypto.subtle.importKey('raw', enc.encode(mpw), { name: 'PBKDF2' }, false, ['deriveBits']);
             var derived = await crypto.subtle.deriveBits(
                 { name: 'PBKDF2', salt: salt, iterations: 100000, hash: 'SHA-256' },
